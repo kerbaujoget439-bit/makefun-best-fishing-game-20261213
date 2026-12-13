@@ -28,7 +28,9 @@ node serve.ts   # then http://localhost:8080
 
 Controls: mouse aims · hold SPACE/click to charge, release to cast · strike on
 the plunge · hold to reel, ease off in the red · 1/2/3 (or click) buy shop
-upgrades · arrow keys nudge aim · R starts a new dawn.
+upgrades · arrow keys nudge aim · R starts a new dawn · M mutes sound.
+Landing fish in a row builds a streak worth up to +50% coins, and the final
+45 seconds are golden hour, when rare fish rise toward the surface.
 
 ## Layout
 
@@ -40,6 +42,7 @@ upgrades · arrow keys nudge aim · R starts a new dawn.
   - `fishing-world.js` cast → wait → strike → reel → log/shop state machine
   - `pier-renderer.js` dawn-to-dusk lake, angler, ledger panel
   - `input-controls.js` keyboard + mouse
+  - `pier-sounds.js` original synthesized WebAudio cues (no audio files)
   - `screenshot-scenes.js` deterministic `?shot=` scenes
   - `seeded-random.js` mulberry32 RNG
 - `screenshots/` — 4 real renders of the game's own code (cover first)

@@ -5,6 +5,7 @@ import { VIEW } from './config-species.js';
 import { FishingWorld } from './fishing-world.js';
 import { InputControls } from './input-controls.js';
 import { render } from './pier-renderer.js';
+import { PierSounds } from './pier-sounds.js';
 import { stageShot } from './screenshot-scenes.js';
 
 const canvas = document.getElementById('game');
@@ -18,6 +19,7 @@ const shot = params.get('shot');
 const world = new FishingWorld(shot ? 20261213 : (Date.now() % 2147483647));
 if (shot) stageShot(shot, world);
 
+const sounds = new PierSounds();
 const input = new InputControls(canvas, () => {
   if (!shot) world.reset(Date.now() % 2147483647);
 });
@@ -34,8 +36,11 @@ function frame(now) {
     const stepSize = 1 / 60;
     while (accumulator >= stepSize) {
       const frameInput = input.read();
+      if (frameInput.muteToggle) sounds.muted = !sounds.muted;
+      if (frameInput.pressed || frameInput.hold) sounds.ensure();
       if (world.dayOver && frameInput.pressed) world.reset(Date.now() % 2147483647);
       world.step(stepSize, frameInput);
+      for (const cue of world.events.splice(0)) sounds.play(cue);
       accumulator -= stepSize;
     }
   }

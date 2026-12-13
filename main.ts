@@ -4,7 +4,8 @@
 // its ES modules, no library, no network request). This program copies game/
 // and screenshots/ from beside this file to /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored
-// make.fun library. Output is deterministic: two runs are byte-identical.
+// make.fun library. Output is deterministic: two runs are byte-identical
+// (fixed file set, no timestamps, no randomness, no network).
 //
 // Play it: open game/index.html in desktop Chrome, or `node serve.ts` then
 // http://localhost:8080. Outside the grader's container, MAKEFUN_OUTPUT_DIR

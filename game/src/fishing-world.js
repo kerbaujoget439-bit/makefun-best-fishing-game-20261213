@@ -3,7 +3,7 @@
 //   aim -> charging -> flying -> waiting -> bite -> reeling -> caught -> aim
 //   (day end overlays everything once the clock runs out)
 
-import { DAY_SECONDS, GOALS, LAKE, PIER, SHOP, SPECIES, fishValue, speciesWeights } from './config-species.js';
+import { DAY_SECONDS, GOALS, GOLDEN_HOUR_SECONDS, LAKE, PIER, SHOP, SPECIES, STREAK_MAX, STREAK_STEP, fishValue, speciesWeights } from './config-species.js';
 import { clamp, makeRng } from './seeded-random.js';
 
 export const PHASE = {
@@ -44,6 +44,8 @@ export class FishingWorld {
     this.swimmers = [];
     for (let i = 0; i < 14; i += 1) this.swimmers.push(this.newSwimmer(true));
     this.shopFlash = '';
+    this.streak = 0;
+    this.events = []; // sound cues drained by main.js: cast|splash|bite|catch|snap|buy
   }
 
   newSwimmer(anywhere = false) {
@@ -88,6 +90,7 @@ export class FishingWorld {
     this.coins -= cost;
     this.tiers[id] += 1;
     this.shopFlash = `Bought ${item.tiers[tier + 1]}!`;
+    this.events.push('buy');
     this.say(this.shopFlash);
     return true;
   }
@@ -135,6 +138,7 @@ export class FishingWorld {
           this.bobber.vx = Math.cos(this.aimAngle) * speed;
           this.bobber.vy = -Math.sin(this.aimAngle) * speed;
           this.phase = PHASE.FLYING;
+          this.events.push('cast');
           this.phaseTime = 0;
           this.say(this.power > 0.82 ? 'A mighty cast — deep water!' : 'Cast away…', 1.6);
         }
@@ -169,6 +173,7 @@ export class FishingWorld {
           this.phaseTime = 0;
           this.biteWindow = 0.85;
           this.splash(this.bobber.x, LAKE.surfaceY, 0.55);
+          this.events.push('bite');
           this.say('BITE! Strike now — SPACE or click!', 1.2);
         }
         break;
@@ -197,9 +202,10 @@ export class FishingWorld {
   }
 
   hookFish() {
-    const weights = speciesWeights(this.tiers.bait + (this.castDepth > 0.72 ? 1 : 0));
+    const golden = this.dayLeft <= GOLDEN_HOUR_SECONDS ? 1 : 0;
+    const weights = speciesWeights(this.tiers.bait + (this.castDepth > 0.72 ? 1 : 0) + golden);
     const species = SPECIES[this.rng.pickWeighted(weights)];
-    const kg = Math.round(this.rng.range(species.minKg, species.maxKg) * 10) / 10;
+    const kg = Math.round((species.minKg + this.rng.bell() * (species.maxKg - species.minKg)) * 10) / 10;
     this.hook = {
       species, kg, value: fishValue(species, kg),
       x: this.bobber.x, y: LAKE.surfaceY + 46 + species.depth * 110,
@@ -249,6 +255,11 @@ export class FishingWorld {
 
   landFish() {
     const h = this.hook;
+    const bonus = Math.round(h.value * Math.min(this.streak, STREAK_MAX) * STREAK_STEP);
+    h.value += bonus;
+    h.bonus = bonus;
+    this.streak += 1;
+    this.events.push('catch');
     this.caught += 1;
     this.coins += h.value;
     this.earned += h.value;
@@ -259,10 +270,12 @@ export class FishingWorld {
     this.phase = PHASE.CAUGHT;
     this.phaseTime = 0;
     this.splash(PIER.tipX + 66, LAKE.surfaceY, 1.5);
-    this.say(`Landed a ${h.species.name}! +${h.value} coins`, 3);
+    this.say(`Landed a ${h.species.name}! +${h.value} coins${h.bonus ? ` (streak bonus +${h.bonus})` : ''}`, 3);
   }
 
   loseFish(why) {
+    this.streak = 0;
+    this.events.push('snap');
     this.phase = PHASE.ESCAPED;
     this.phaseTime = 0;
     this.lastCatch = null;

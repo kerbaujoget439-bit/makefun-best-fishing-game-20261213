@@ -16,6 +16,7 @@ export class InputControls {
     this.aimX = null;
     this.aimY = null;
     this.buyId = null;
+    this.muteToggle = false;
     this.onRestart = onRestart;
     canvas.addEventListener('pointermove', (e) => this.locate(canvas, e));
     canvas.addEventListener('pointerdown', (e) => {
@@ -33,6 +34,7 @@ export class InputControls {
       if (e.key === '2') this.buyId = 'bait';
       if (e.key === '3') this.buyId = 'line';
       if (e.key === 'r' || e.key === 'R') this.onRestart();
+      if (e.key === 'm' || e.key === 'M') this.muteToggle = true;
       if (e.key === 'ArrowUp') this.aimY = (this.aimY ?? 160) - 24;
       if (e.key === 'ArrowDown') this.aimY = (this.aimY ?? 160) + 24;
       if (e.key === 'ArrowLeft') this.aimX = (this.aimX ?? 620) - 36;
@@ -53,10 +55,11 @@ export class InputControls {
   read() {
     const frame = {
       hold: this.hold, pressed: this.pressed,
-      aimX: this.aimX, aimY: this.aimY, buyId: this.buyId,
+      aimX: this.aimX, aimY: this.aimY, buyId: this.buyId, muteToggle: this.muteToggle,
     };
     this.pressed = false;
     this.buyId = null;
+    this.muteToggle = false;
     return frame;
   }
 }

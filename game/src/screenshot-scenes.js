@@ -61,6 +61,7 @@ export function stageShot(name, w) {
     ['dace', 1.6, 38], ['perch', 1.2, 20], ['minnow', 0.4, 8], ['perch', 0.8, 14],
   ], 286, 356, 96);
   w.tiers = { rod: 1, bait: 1, line: 1 };
+  w.streak = 3;
   w.phase = PHASE.REELING;
   w.phaseTime = 4.2;
   const species = byId('koi');

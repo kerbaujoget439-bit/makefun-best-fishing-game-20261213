@@ -5,6 +5,11 @@ export const VIEW = { width: 1280, height: 480 };
 export const LAKE = { left: 0, right: 916, surfaceY: 252, floorY: 462 };
 export const PIER = { deckY: 238, tipX: 196, anglerX: 150 };
 export const DAY_SECONDS = 210;
+// Landing fish without losing one builds a streak: +10% coins per streak
+// step (max +50%). The last 45 seconds are golden hour: rare fish rise.
+export const STREAK_STEP = 0.1;
+export const STREAK_MAX = 5;
+export const GOLDEN_HOUR_SECONDS = 45;
 
 // rarity: 0 common .. 4 legendary. depth = preferred band (0 surface, 1 deep).
 // fight = how hard it pulls; value scales with weight.

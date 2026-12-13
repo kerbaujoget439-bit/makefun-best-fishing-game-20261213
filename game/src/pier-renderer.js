@@ -447,9 +447,9 @@ function drawMeters(ctx, w) {
     ctx.moveTo(tx, 52); ctx.lineTo(tx - 7, 40); ctx.lineTo(tx + 7, 40);
     ctx.closePath(); ctx.fill();
     ctx.fillRect(tx - 1.6, 56, 3.2, 16);
-    text(ctx, 'SLACK', 310, 88, 11, '#9fb6c4');
-    text(ctx, 'HOLD to reel — keep the needle in the green', 464, 88, 12.5, '#ffe9b8', 'center');
-    text(ctx, 'SNAP!', 618, 88, 11, '#ff9a7a', 'right', '700');
+    text(ctx, 'slack', 308, 88, 11, '#9fb6c4');
+    text(ctx, 'HOLD to reel · needle in the green', 464, 88, 12.5, '#ffe9b8', 'center');
+    text(ctx, 'snap!', 620, 88, 11, '#ff9a7a', 'right', '700');
     // distance-to-pier bar
     roundRect(ctx, 306, 108, 316, 8, 4);
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
@@ -492,6 +492,8 @@ function drawLedger(ctx, w) {
   text(ctx, `🐟 Caught  ${w.caught}`, x + 14, 122, 18, '#eaf6ff', 'left', '700');
   text(ctx, `🪙 ${w.coins}`, x + width - 14, 122, 18, '#ffd166', 'right', '700');
   text(ctx, `Earned today ${w.earned} coins · best ${w.bestKg ? `${w.bestKg.toFixed(1)} kg` : '—'}`, x + 14, 144, 13, '#b9cdd9');
+  if (w.streak >= 2) text(ctx, `🔥 streak x${w.streak} (+${Math.min(w.streak, 5) * 10}%)`, x + width, 172, 13, '#ffb37a', 'right', '700');
+  if (!w.dayOver && w.dayLeft <= 45) text(ctx, '✨ GOLDEN HOUR — rare fish rise!', x + width / 2, 90, 13.5, '#ffd166', 'center', '700');
   // goals
   let y = 172;
   text(ctx, "TODAY'S GOALS", x, y, 13, '#ffd166', 'left', '700');
@@ -542,7 +544,7 @@ function drawHintAndEnd(ctx, w) {
     ctx.fillStyle = 'rgba(8,14,28,0.62)';
     ctx.fillRect(0, 0, PANEL_X, VIEW.height);
     const s = w.daySummary();
-    panel(ctx, 196, 66, 524, 330, 'rgba(16,32,52,0.96)');
+    panel(ctx, 196, 52, 524, 356, 'rgba(16,32,52,0.96)');
     text(ctx, '🌅  THE DAY AT EMBERLIGHT PIER', 458, 102, 24, '#ffd166', 'center', '700');
     text(ctx, s.verdict, 458, 134, 16, '#eaf6ff', 'center', '400');
     const rows = [
@@ -562,7 +564,7 @@ function drawHintAndEnd(ctx, w) {
       text(ctx, `${g.done ? '✓' : '○'} ${g.label}`, 268, y, 15, g.done ? '#7fd08c' : '#8fa5b3');
       y += 24;
     }
-    text(ctx, 'Press R or click to fish a new dawn', 458, 374, 16, '#ffe9b8', 'center', '700');
+    text(ctx, 'Press R or click to fish a new dawn', 458, 388, 16, '#ffe9b8', 'center', '700');
   }
 }
 

@@ -14,6 +14,8 @@ export function makeRng(seed) {
     next,
     range: (lo, hi) => lo + next() * (hi - lo),
     int: (lo, hi) => Math.floor(lo + next() * (hi - lo + 1)),
+    // Bell curve in [0,1]: most fish mid-sized, trophies are rare.
+    bell: () => clamp((next() + next() + next()) / 3 * 1.35 - 0.175, 0, 1),
     pickWeighted(weights) {
       const total = weights.reduce((a, b) => a + b, 0);
       let roll = next() * total;
