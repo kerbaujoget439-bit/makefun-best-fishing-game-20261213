@@ -7,7 +7,7 @@
 //   bite  — bobber plunged, strike window open, swimmers circling
 //   dusk  — day-end summary over the lake, log full of the day's worth
 
-import { LAKE, SPECIES } from './config-species.js';
+import { LAKE, SPECIES, zoneForX } from './config-species.js';
 import { PHASE } from './fishing-world.js';
 
 const byId = (id) => SPECIES.find((s) => s.id === id);
@@ -28,55 +28,63 @@ export function stageShot(name, w) {
     stockLedger(w, [['perch', 1.1, 18], ['minnow', 0.4, 8]], 66, 26, 196);
     w.phase = PHASE.CHARGING;
     w.aimAngle = 0.72;
-    w.power = 0.86;
-    w.say('Release to cast into the deep water!', 9);
+    w.power = 0.92;
+    w.say('Release to cast into the Deep Channel!', 9);
     w.time = 14;
     return;
   }
   if (name === 'bite') {
-    stockLedger(w, [['trout', 2.1, 58], ['dace', 1.4, 34], ['perch', 0.9, 16]], 148, 108, 158);
+    // mid-day rain squall: bites come fast, the lake rings with rain
+    stockLedger(w, [['trout', 2.1, 58], ['smelt', 1.2, 44], ['perch', 0.9, 16]], 148, 118, 128);
     w.tiers = { rod: 1, bait: 1, line: 0 };
     w.phase = PHASE.BITE;
     w.bobber.x = 664;
     w.bobber.y = LAKE.surfaceY + 9;
-    w.say('BITE! Strike now — SPACE or click!', 9);
-    w.time = 31;
+    w.zone = zoneForX(664);
+    w.say('BITE! Strike now — SPACE or click! (perfect strike = +15%)', 9);
+    w.time = 82;
     w.splash(664, LAKE.surfaceY, 0.8);
     return;
   }
   if (name === 'dusk') {
     stockLedger(w, [
-      ['koi', 2.6, 196], ['pike', 3.9, 118], ['trout', 2.3, 62],
-      ['catfish', 4.4, 96], ['dace', 1.6, 38],
-    ], 512, 510, 0);
+      ['koi', 2.6, 225], ['pike', 3.9, 118], ['goby', 2.8, 124],
+      ['trout', 2.3, 62], ['catfish', 4.4, 96], ['smelt', 1.2, 44], ['dace', 1.6, 38],
+    ], 512, 707, 0);
     w.tiers = { rod: 2, bait: 1, line: 1 };
+    w.perfectStrikes = 2;
     w.dayOver = true;
     w.phase = PHASE.AIM;
     w.time = 205;
     return;
   }
-  // cover (default): the whole loop in one frame
+  // cover (default): the whole loop in one frame — golden hour, a perfect
+  // strike, and the Paper Koi leaping clear of the Deep Channel
   stockLedger(w, [
-    ['pike', 3.9, 118], ['trout', 2.3, 62], ['catfish', 4.4, 96],
-    ['dace', 1.6, 38], ['perch', 1.2, 20], ['minnow', 0.4, 8], ['perch', 0.8, 14],
-  ], 286, 356, 96);
+    ['goby', 2.8, 124], ['pike', 3.9, 118], ['trout', 2.3, 62],
+    ['catfish', 4.4, 96], ['smelt', 1.2, 44], ['dace', 1.6, 38], ['perch', 1.2, 20],
+  ], 286, 512, 42);
   w.tiers = { rod: 1, bait: 1, line: 1 };
   w.streak = 3;
+  w.perfectStrikes = 2;
   w.phase = PHASE.REELING;
   w.phaseTime = 4.2;
   const species = byId('koi');
   w.hook = {
-    species, kg: 2.6, value: 196,
-    x: 548, y: LAKE.surfaceY + 30,
-    dist: 0.44, tension: 0.63, stamina: 0.55,
+    species, kg: 2.6, value: 225, perfect: true,
+    x: 760, y: LAKE.surfaceY - 58,
+    dist: 0.5, tension: 0.68, stamina: 0.5,
     runDir: 1, runTimer: 1, thrash: 2.1,
+    leapT: 0.45, leapTimer: 3, leapArc: 0.97,
   };
-  w.bobber.x = 548;
+  w.zone = zoneForX(760);
+  w.bobber.x = 760;
   w.bobber.y = LAKE.surfaceY + 6;
-  w.say('A Paper Koi on the line! Hold to reel — keep the needle in the green', 9);
-  w.time = 118;
-  w.splash(548, LAKE.surfaceY, 1.3);
-  w.splash(512, LAKE.surfaceY, 0.7);
-  w.ripples.push({ x: 548, y: LAKE.surfaceY + 2, r: 30, life: 1.2 });
-  w.ripples.push({ x: 548, y: LAKE.surfaceY + 2, r: 58, life: 1.0 });
+  w.say('PERFECT STRIKE! The Paper Koi leaps — ease off while it is airborne!', 9);
+  w.time = 168;
+  w.splash(760, LAKE.surfaceY, 1.8);
+  w.splash(712, LAKE.surfaceY, 0.9);
+  w.splash(808, LAKE.surfaceY, 0.9);
+  w.ripples.push({ x: 760, y: LAKE.surfaceY + 2, r: 34, life: 1.2 });
+  w.ripples.push({ x: 760, y: LAKE.surfaceY + 2, r: 64, life: 1.0 });
 }

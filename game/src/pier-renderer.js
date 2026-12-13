@@ -2,7 +2,7 @@
 // the day's ledger (counter, goals, catch log, shop) always on the right,
 // so every frame shows the whole fishing loop at once.
 
-import { DAY_SECONDS, LAKE, PIER, RARITY_COLOURS, RARITY_NAMES, SHOP, VIEW } from './config-species.js';
+import { DAY_SECONDS, LAKE, PIER, RARITY_COLOURS, RARITY_NAMES, SHOP, VIEW, ZONES } from './config-species.js';
 import { PHASE } from './fishing-world.js';
 import { clamp, lerp, makeRng } from './seeded-random.js';
 
@@ -108,6 +108,29 @@ export function drawFish(ctx, species, x, y, length, dir, wiggle, alpha = 1) {
     ctx.fillStyle = species.fin;
     ctx.beginPath(); ctx.arc(length * 0.05, -h * 0.12, h * 0.34, 0, 7); ctx.fill();
     ctx.beginPath(); ctx.arc(-length * 0.3, h * 0.1, h * 0.24, 0, 7); ctx.fill();
+  } else if (species.pattern === 'ember') {
+    // glowing coals along the flank
+    for (let i = 0; i < 9; i += 1) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,122,60,0.95)' : 'rgba(255,190,90,0.95)';
+      ctx.beginPath();
+      ctx.arc(length * (0.32 - i * 0.085), Math.sin(i * 1.7) * h * 0.16, length * 0.032, 0, 7);
+      ctx.fill();
+    }
+  } else if (species.pattern === 'frost') {
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = 0; i < 6; i += 1) ctx.fillRect(length * (0.3 - i * 0.13), -h / 2, length * 0.035, h);
+    ctx.fillStyle = 'rgba(127,184,216,0.8)';
+    ctx.beginPath(); ctx.arc(length * 0.1, -h * 0.18, length * 0.04, 0, 7); ctx.fill();
+  } else if (species.pattern === 'ribbon') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = Math.max(1.6, length * 0.03);
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i += 1) {
+      const px = length * (0.44 - i * 0.045);
+      const py = Math.sin(i * 0.9 + wiggle) * h * 0.22;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
   } else if (species.pattern === 'plates') {
     ctx.strokeStyle = 'rgba(240,248,255,0.5)';
     ctx.lineWidth = 1.6;
@@ -226,6 +249,26 @@ function drawScene(ctx, w) {
     );
     ctx.stroke();
   }
+  // depth zones: where the cast lands decides what lives under the bobber
+  const zoneBounds = [[248, ZONES[0].maxX], [ZONES[0].maxX, ZONES[1].maxX], [ZONES[1].maxX, PANEL_X]];
+  ZONES.forEach((zone, i) => {
+    const [zx0, zx1] = zoneBounds[i];
+    const active = w.zone && w.zone.id === zone.id
+      && ['waiting', 'bite', 'reeling'].includes(w.phase);
+    if (active) {
+      ctx.fillStyle = 'rgba(255,209,102,0.10)';
+      ctx.fillRect(zx0, LAKE.surfaceY, zx1 - zx0, VIEW.height - LAKE.surfaceY);
+    }
+    if (i > 0) {
+      ctx.strokeStyle = 'rgba(220,245,255,0.28)';
+      ctx.setLineDash([5, 7]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(zx0, LAKE.surfaceY + 6); ctx.lineTo(zx0, VIEW.height - 8); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    text(ctx, zone.label, (zx0 + zx1) / 2, LAKE.surfaceY + 17, 11.5,
+      active ? '#ffd166' : 'rgba(205,232,245,0.62)', 'center', '700');
+  });
   // swimming shadows (the lake is alive)
   for (const s of w.swimmers) {
     const y = LAKE.surfaceY + 30 + s.depth * (LAKE.floorY - LAKE.surfaceY - 46);
@@ -255,6 +298,33 @@ function drawScene(ctx, w) {
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  // rain squall: slanted streaks, dimmed light, rings all over the surface
+  const rain = w.rain();
+  if (rain > 0.03) {
+    ctx.fillStyle = `rgba(24,38,58,${0.34 * rain})`;
+    ctx.fillRect(0, 0, PANEL_X, LAKE.surfaceY);
+    ctx.strokeStyle = `rgba(205,232,250,${0.55 * rain})`;
+    ctx.lineWidth = 1.4;
+    const rr = makeRng(4242);
+    ctx.beginPath();
+    for (let i = 0; i < 130; i += 1) {
+      const rx = (rr.range(0, PANEL_X + 160) + w.time * 210) % (PANEL_X + 160) - 80;
+      const ry = (rr.range(0, 300) + w.time * 560) % 300;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 5, ry + 15);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(220,245,255,${0.5 * rain})`;
+    for (let i = 0; i < 26; i += 1) {
+      const rx = rr.range(250, 905);
+      const phase = (w.time * 1.6 + i * 0.37) % 1;
+      ctx.globalAlpha = (1 - phase) * 0.7 * rain;
+      ctx.beginPath();
+      ctx.ellipse(rx, LAKE.surfaceY + 3, 3 + phase * 13, (3 + phase * 13) * 0.26, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawPierAndAngler(ctx, w) {
@@ -360,7 +430,8 @@ function drawLineAndFish(ctx, w, tip) {
     ctx.beginPath();
     ctx.moveTo(tip.x, tip.y);
     if (w.phase === PHASE.REELING && w.hook) {
-      ctx.lineTo(w.hook.x + 26, w.hook.y - 4); // taut to the fish's mouth
+      const mouth = w.hook.x - (80 + w.hook.kg * 11) * 0.3;
+      ctx.lineTo(mouth, w.hook.y - 4); // taut to the fish's mouth
     } else if (w.phase === PHASE.AIM || w.phase === PHASE.CHARGING) {
       ctx.quadraticCurveTo(tip.x + 30, tip.y + 34, w.bobber.x, w.bobber.y);
     } else {
@@ -371,12 +442,41 @@ function drawLineAndFish(ctx, w, tip) {
   }
   if (w.phase === PHASE.REELING && w.hook) {
     const h = w.hook;
-    const len = 64 + h.kg * 9;
-    drawFish(ctx, h.species, h.x, h.y, len, -1, h.thrash * 2.4, 1);
+    const len = 80 + h.kg * 11;
+    const airborne = h.leapT > 0;
+    if (airborne) {
+      // splash crown where it burst out, droplets trailing the arc
+      ctx.strokeStyle = 'rgba(225,246,255,0.85)';
+      ctx.lineWidth = 2.4;
+      for (const dx of [-44, -26, 0, 26, 44]) {
+        ctx.beginPath();
+        ctx.moveTo(h.x + dx, LAKE.surfaceY + 2);
+        ctx.quadraticCurveTo(h.x + dx * 1.25, LAKE.surfaceY - 30 - Math.abs(dx) * -0.2, h.x + dx * 1.45, LAKE.surfaceY + 3);
+        ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(-0.42 * (h.leapArc || 0.6));
+      ctx.translate(-h.x, -h.y);
+      drawFish(ctx, h.species, h.x, h.y, len, -1, h.thrash * 2.4, 1);
+      ctx.restore();
+    } else {
+      drawFish(ctx, h.species, h.x, h.y, len, -1, h.thrash * 2.4, 1);
+    }
     // hook glint at the mouth
     ctx.fillStyle = '#e8f4ff';
-    ctx.beginPath(); ctx.arc(h.x + len * 0.48, h.y - 3, 3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(h.x - len * 0.3, h.y - 3, 3.2, 0, 7); ctx.fill();
+    if (h.perfect) {
+      panel(ctx, h.x - 74, h.y - len * 0.42 - 34, 148, 24, 'rgba(84,52,8,0.88)');
+      text(ctx, '★ PERFECT STRIKE +15%', h.x, h.y - len * 0.42 - 22, 12, '#ffd166', 'center', '700');
+    }
   }
+  // rising coin floaters after a landing
+  for (const f of w.floaters) {
+    ctx.globalAlpha = clamp(f.life, 0, 1);
+    text(ctx, f.text, f.x, f.y, 20, '#ffd166', 'center', '800');
+  }
+  ctx.globalAlpha = 1;
   if (w.phase !== PHASE.CAUGHT && w.phase !== PHASE.REELING) {
     // bobber: red over white
     ctx.fillStyle = '#f4f1e8';
@@ -410,10 +510,10 @@ function drawLineAndFish(ctx, w, tip) {
     const speed = 330 + Math.max(w.power, 0.25) * 560;
     let px = tip.x; let py = tip.y;
     let vx = Math.cos(w.aimAngle) * speed; let vy = -Math.sin(w.aimAngle) * speed;
-    for (let i = 0; i < 26; i += 1) {
-      vy += 620 * 0.055; px += vx * 0.055; py += vy * 0.055;
+    for (let i = 0; i < 44; i += 1) {
+      vy += 620 * 0.03; px += vx * 0.03; py += vy * 0.03;
       if (py > LAKE.surfaceY) break;
-      if (i % 2 === 0) { ctx.beginPath(); ctx.arc(px, py, 2.6, 0, 7); ctx.fill(); }
+      if (i % 2 === 0) { ctx.beginPath(); ctx.arc(px, py, 3, 0, 7); ctx.fill(); }
     }
   }
 }
@@ -431,8 +531,8 @@ function drawMeters(ctx, w) {
   }
   if (w.phase === PHASE.REELING && w.hook) {
     const h = w.hook;
-    panel(ctx, 286, 22, 356, 78);
-    text(ctx, `${h.species.name}  ·  ${h.kg.toFixed(1)} kg  ·  ${h.value} coins`, 464, 40, 16, RARITY_COLOURS[h.species.rarity], 'center', '700');
+    panel(ctx, 286, 22, 356, 98);
+    text(ctx, `${h.species.name}  ·  ${h.kg.toFixed(1)} kg  ·  ${h.value} coins`, 464, 40, 17, RARITY_COLOURS[h.species.rarity], 'center', '700');
     // tension bar with safe zone
     const safeTop = 0.78 + w.tiers.line * 0.055;
     roundRect(ctx, 306, 56, 316, 16, 8);
@@ -443,17 +543,18 @@ function drawMeters(ctx, w) {
     ctx.fillStyle = 'rgba(232,93,63,0.65)'; ctx.fill();
     const tx = 306 + 316 * clamp(h.tension, 0, 1);
     ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.moveTo(tx, 52); ctx.lineTo(tx - 7, 40); ctx.lineTo(tx + 7, 40);
+    ctx.beginPath(); // needle under the bar, clear of the title
+    ctx.moveTo(tx, 74); ctx.lineTo(tx - 7, 86); ctx.lineTo(tx + 7, 86);
     ctx.closePath(); ctx.fill();
     ctx.fillRect(tx - 1.6, 56, 3.2, 16);
-    text(ctx, 'slack', 308, 88, 11, '#9fb6c4');
-    text(ctx, 'HOLD to reel · needle in the green', 464, 88, 12.5, '#ffe9b8', 'center');
-    text(ctx, 'snap!', 620, 88, 11, '#ff9a7a', 'right', '700');
+    text(ctx, 'slack', 308, 94, 11, '#9fb6c4');
+    text(ctx, h.leapT > 0 ? 'AIRBORNE — ease off!' : 'HOLD to reel · needle in the green', 464, 94, 12.5,
+      h.leapT > 0 ? '#ffb37a' : '#ffe9b8', 'center', '700');
+    text(ctx, 'snap!', 620, 94, 11, '#ff9a7a', 'right', '700');
     // distance-to-pier bar
-    roundRect(ctx, 306, 108, 316, 8, 4);
+    roundRect(ctx, 306, 106, 316, 8, 4);
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
-    roundRect(ctx, 306, 108, 316 * (1 - h.dist), 8, 4);
+    roundRect(ctx, 306, 106, 316 * (1 - h.dist), 8, 4);
     ctx.fillStyle = '#5db7e8'; ctx.fill();
   }
   if (w.phase === PHASE.CAUGHT && w.lastCatch) {
@@ -485,15 +586,16 @@ function drawLedger(ctx, w) {
   ctx.fillStyle = dg; ctx.fill();
   const mins = Math.floor(w.dayLeft / 60);
   const secs = Math.floor(w.dayLeft % 60);
-  text(ctx, w.dayOver ? 'DUSK — day over' : `Daylight left  ${mins}:${String(secs).padStart(2, '0')}`, x, 90, 14, '#ffe9b8');
-  text(ctx, `☀→☾`, x + width, 90, 14, '#9fb6c4', 'right');
+  text(ctx, w.dayOver ? 'DUSK — day over' : `Daylight ${mins}:${String(secs).padStart(2, '0')}`, x, 90, 14, '#ffe9b8');
+  if (!w.dayOver && w.rain() > 0.4) text(ctx, '🌧 RAIN SQUALL', x + width, 90, 13.5, '#9fd4f2', 'right', '700');
+  else if (!w.dayOver && w.dayLeft <= 45) text(ctx, '✨ GOLDEN HOUR', x + width, 90, 13.5, '#ffd166', 'right', '700');
+  else text(ctx, '☀→☾', x + width, 90, 14, '#9fb6c4', 'right');
   // counters
   panel(ctx, x, 104, width, 52, 'rgba(255,209,102,0.10)');
   text(ctx, `🐟 Caught  ${w.caught}`, x + 14, 122, 18, '#eaf6ff', 'left', '700');
   text(ctx, `🪙 ${w.coins}`, x + width - 14, 122, 18, '#ffd166', 'right', '700');
   text(ctx, `Earned today ${w.earned} coins · best ${w.bestKg ? `${w.bestKg.toFixed(1)} kg` : '—'}`, x + 14, 144, 13, '#b9cdd9');
   if (w.streak >= 2) text(ctx, `🔥 streak x${w.streak} (+${Math.min(w.streak, 5) * 10}%)`, x + width, 172, 13, '#ffb37a', 'right', '700');
-  if (!w.dayOver && w.dayLeft <= 45) text(ctx, '✨ GOLDEN HOUR — rare fish rise!', x + width / 2, 90, 13.5, '#ffd166', 'center', '700');
   // goals
   let y = 172;
   text(ctx, "TODAY'S GOALS", x, y, 13, '#ffd166', 'left', '700');
@@ -513,26 +615,26 @@ function drawLedger(ctx, w) {
     y += 19;
   }
   for (const entry of w.log.slice(0, 5)) {
-    drawFish(ctx, entry.species, x + 26, y, 44, 1, w.time * 4 + entry.kg, 1);
-    text(ctx, entry.species.name, x + 56, y, 13.5, RARITY_COLOURS[entry.species.rarity]);
+    drawFish(ctx, entry.species, x + 19, y, 36, 1, w.time * 4 + entry.kg, 1);
+    text(ctx, entry.species.name, x + 50, y, 13.5, RARITY_COLOURS[entry.species.rarity]);
     text(ctx, `${entry.kg.toFixed(1)}kg · ${entry.value}🪙`, x + width, y, 13, '#ffe9b8', 'right');
     y += 21;
   }
   // shop
-  y = 372;
+  y = 370;
   text(ctx, 'PIER SHOP — press 1 / 2 / 3 or click', x, y, 13, '#ffd166', 'left', '700');
-  y += 14;
+  y += 13;
   for (const item of SHOP) {
     const tier = w.tiers[item.id];
     const maxed = tier >= item.tiers.length - 1;
     const cost = maxed ? null : item.costs[tier + 1];
     const afford = !maxed && w.coins >= cost;
-    panel(ctx, x, y, width, 27, afford ? 'rgba(127,208,140,0.16)' : 'rgba(255,255,255,0.05)');
-    text(ctx, `[${item.key}] ${maxed ? item.tiers[tier] : `${item.tiers[tier]} → ${item.tiers[tier + 1]}`}`, x + 10, y + 14, 13, afford ? '#c9f2d2' : '#dbe9f2');
-    text(ctx, maxed ? 'MAX' : `${cost}🪙`, x + width - 10, y + 14, 13, afford ? '#ffd166' : '#8fa5b3', 'right', '700');
-    y += 31;
+    panel(ctx, x, y, width, 26, afford ? 'rgba(127,208,140,0.16)' : 'rgba(255,255,255,0.05)');
+    text(ctx, `[${item.key}] ${maxed ? item.tiers[tier] : `${item.tiers[tier]} → ${item.tiers[tier + 1]}`}`, x + 10, y + 13.5, 13, afford ? '#c9f2d2' : '#dbe9f2');
+    text(ctx, maxed ? 'MAX' : `${cost}🪙`, x + width - 10, y + 13.5, 13, afford ? '#ffd166' : '#8fa5b3', 'right', '700');
+    y += 29;
   }
-  if (w.shopFlash) text(ctx, w.shopFlash, x + width / 2, 472, 12.5, '#ffd166', 'center');
+  if (w.shopFlash) text(ctx, w.shopFlash, x + width / 2, 473, 11.5, '#ffd166', 'center');
 }
 
 function drawHintAndEnd(ctx, w) {
@@ -544,27 +646,27 @@ function drawHintAndEnd(ctx, w) {
     ctx.fillStyle = 'rgba(8,14,28,0.62)';
     ctx.fillRect(0, 0, PANEL_X, VIEW.height);
     const s = w.daySummary();
-    panel(ctx, 196, 52, 524, 356, 'rgba(16,32,52,0.96)');
-    text(ctx, '🌅  THE DAY AT EMBERLIGHT PIER', 458, 102, 24, '#ffd166', 'center', '700');
-    text(ctx, s.verdict, 458, 134, 16, '#eaf6ff', 'center', '400');
+    panel(ctx, 196, 40, 524, 388, 'rgba(16,32,52,0.96)');
+    text(ctx, '🌅  THE DAY AT EMBERLIGHT PIER', 458, 84, 24, '#ffd166', 'center', '700');
+    text(ctx, s.verdict, 458, 114, 16, '#eaf6ff', 'center', '400');
     const rows = [
       ['Fish landed', `${s.caught}`],
       ['Coins earned today', `${s.earned} 🪙`],
       ['Coins in pocket', `${s.coins} 🪙`],
-      ['Biggest catch', s.bestKg ? `${s.bestKg.toFixed(1)} kg` : '—'],
+      ['Biggest catch', s.bestKg ? `${s.bestName} · ${s.bestKg.toFixed(1)} kg` : '—'],
+      ['Species in the creel', `${s.speciesSeen} / ${s.speciesTotal}`],
+      ['Perfect strikes', `${s.perfectStrikes}`],
       ['Goals complete', `${s.goalsDone} / ${s.goals.length}`],
     ];
-    let y = 172;
+    let y = 150;
     for (const [label, value] of rows) {
-      text(ctx, label, 268, y, 17, '#b9cdd9');
-      text(ctx, value, 648, y, 17, '#ffd166', 'right', '700');
-      y += 32;
+      text(ctx, label, 268, y, 16.5, '#b9cdd9');
+      text(ctx, value, 648, y, 16.5, '#ffd166', 'right', '700');
+      y += 29;
     }
-    for (const g of s.goals) {
-      text(ctx, `${g.done ? '✓' : '○'} ${g.label}`, 268, y, 15, g.done ? '#7fd08c' : '#8fa5b3');
-      y += 24;
-    }
-    text(ctx, 'Press R or click to fish a new dawn', 458, 388, 16, '#ffe9b8', 'center', '700');
+    const goalLine = s.goals.map((g) => `${g.done ? '✓' : '○'} ${g.label}`).join('   ·   ');
+    text(ctx, goalLine, 458, y + 8, 13.5, '#9fb6c4', 'center');
+    text(ctx, 'Press R or click to fish a new dawn', 458, 402, 16, '#ffe9b8', 'center', '700');
   }
 }
 
